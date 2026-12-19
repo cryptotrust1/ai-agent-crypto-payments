@@ -1,11 +1,11 @@
 /**
- * 0x Gasless v2 signing (Phase 2). The /gasless/quote response contains EIP-712
+ * Gasless swap signing (Phase 2). The /gasless/quote response contains EIP-712
  * objects the agent must sign: a `trade` and (when an allowance is needed) an
  * `approval`. We sign each locally with the agent's key and assemble the
  * /gasless/submit payload — fully non-custodial.
  *
  * The field names follow 0x's documented v2 Gasless API. Verify once against a
- * live 0x key (response shapes can evolve); the signing itself is standard
+ * live quote (response shapes can evolve); the signing itself is standard
  * EIP-712 via viem.
  */
 import type { LocalAccount } from 'viem';
@@ -27,7 +27,7 @@ async function sign712(account: LocalAccount, e: Eip712): Promise<`0x${string}`>
   const types = { ...(e.types as Record<string, unknown>) };
   // viem derives EIP712Domain from `domain`; passing it in `types` is rejected.
   delete (types as Record<string, unknown>).EIP712Domain;
-  // Shapes come from the 0x quote at runtime, so they are passed through untyped.
+  // Shapes come from the quote at runtime, so they are passed through untyped.
   return (account.signTypedData as (args: Record<string, unknown>) => Promise<`0x${string}`>)({
     domain: e.domain,
     types,
@@ -45,7 +45,7 @@ export async function signGaslessQuote(account: LocalAccount, quote: GaslessQuot
   if (quote.trade?.eip712) {
     out.trade = { type: quote.trade.type, eip712: quote.trade.eip712, signature: await sign712(account, quote.trade.eip712) };
   } else {
-    throw new Error('0x quote has no trade.eip712 to sign');
+    throw new Error('quote has no trade.eip712 to sign');
   }
   return out;
 }

@@ -9,7 +9,7 @@ never custodies. Built for **Base** + the [AceChange Agent API](../docs/AGENT-AP
 
 ## Install
 ```bash
-pip install acechange-agent-wallet
+pip install ./python        # from a clone of this repository (not on PyPI yet)
 ```
 
 ## Quickstart

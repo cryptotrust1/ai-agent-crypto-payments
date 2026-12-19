@@ -32,7 +32,7 @@ X-Ace-Agent-Sign:       hex( HMAC-SHA256( signing_string, key ) )
 ## Swap rails
 | Rail | What | Min | Custody |
 |---|---|---|---|
-| **micro** | same-chain swap on **Base** via **0x Gasless** (agent signs, relayer executes, gasless) | none (gas only) | non-custodial |
+| **micro** | same-chain swap on **Base** (agent signs, relayer executes, gasless) | none (gas only) | non-custodial |
 | **cross_chain** | **real cross-chain** swaps (native BTC, USDT TRC20/ERC20, XMR, …) via an external cross-chain provider | per-pair min (~$60+) | non-custodial (you deposit from your own wallet) |
 
 Curated micro tokens: USDC, WETH, ETH, cbBTC, DAI (Base). Discover cross-chain
@@ -40,9 +40,9 @@ currencies with `GET /ff/currencies`.
 
 ### Micro-swap (Base, gasless)
 1. `POST /swap/quote` `{ sell, buy, amount, taker }` → price + the EIP-712 trade
-   to sign (0x Gasless v2 shape) + the AceChange 0.5 % integrator fee baked in.
+   to sign (EIP-712) + the AceChange 0.5 % integrator fee baked in.
 2. Agent signs the trade with its own key.
-3. `POST /swap/submit` `{ signed, est_usd }` → relayed to the 0x relayer.
+3. `POST /swap/submit` `{ signed, est_usd }` → relayed for gasless execution.
 4. `GET /swap/status?trade_hash=…`.
 
 ### Cross-chain (real BTC / USDT / XMR)
@@ -167,7 +167,7 @@ non-custodial wallet registry, and "Stripe for agents" commerce.
 
 ## Honesty / limits
 - Sub-dollar **swaps** only on the Base micro rail (the cross-chain provider has minimums).
-- Live smoke-test the 0x key, x402 facilitator and Lightning backend before
+- Live smoke-test the swap relayer, x402 facilitator and Lightning backend before
   production.
 - Verify everything against the **live** server: the machine-readable
   [capability card](https://www.acechange.io/wp-json/acechange-agent/v1/agent)

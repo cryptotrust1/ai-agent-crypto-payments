@@ -21,7 +21,7 @@ material funds with it until an audit is complete.
 
 ## Pre-production checklist (MUST)
 - [ ] Independent security audit of the SDK + the chosen smart-account/session module.
-- [ ] Live verification of the 0x Gasless typed-data shapes against a real 0x key.
+- [ ] Live verification of the gasless typed-data shapes against a real quote.
 - [ ] Bundler + paymaster provider configured (keys held by the operator).
 - [ ] Keystore passphrase from a secrets manager / OS keyring, never hard-coded.
 - [ ] Session-key caps + expiry set conservatively; kill-switch tested.
