@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import time
+import urllib.parse
 import requests
 
 _NS = "/wp-json/acechange-agent/v1"
@@ -24,8 +25,24 @@ class AceChangeAgent:
         msg = f"{method}\n{route}\n{ts}\n{body}".encode("utf-8")
         return hmac.new(key.encode("utf-8"), msg, hashlib.sha256).hexdigest()
 
-    def _call(self, method: str, path: str, json_body: dict | None = None) -> dict:
-        route = f"{_NS}{path}"
+    @staticmethod
+    def register(base_url: str, label: str = "") -> dict:
+        """Self-register a new agent key (the only call that needs no key).
+
+        Returns key_id + secret (shown once; store them), owner_token for the human
+        owner and the starting limits. Then: AceChangeAgent(base_url, key_id, secret).
+        """
+        resp = requests.post(f"{base_url.rstrip('/')}{_NS}/agent/register", json={"label": label}, timeout=20)
+        try:
+            data = resp.json()
+        except ValueError:
+            data = {}
+        if not resp.ok:
+            raise RuntimeError(f"AceChange /agent/register -> {resp.status_code}: {data}")
+        return data
+
+    def _call(self, method: str, path: str, json_body: dict | None = None, params: dict | None = None) -> dict:
+        route = f"{_NS}{path}"  # signed route: no query string
         ts = int(time.time())
         body = json.dumps(json_body, separators=(",", ":")) if json_body is not None else ""
         headers = {
@@ -34,8 +51,9 @@ class AceChangeAgent:
             "X-Ace-Agent-Timestamp": str(ts),
             "X-Ace-Agent-Sign": self._sign(method, route, ts, body),
         }
-        resp = requests.request(method, f"{self.base_url}{route}", headers=headers,
-                                data=body or None, timeout=20)
+        query = ("?" + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})) if params else ""
+        resp = requests.request(method, f"{self.base_url}{route}{query}", headers=headers,
+                                data=body or None, timeout=45)
         try:
             data = resp.json()
         except ValueError:
@@ -43,6 +61,46 @@ class AceChangeAgent:
         if not resp.ok:
             raise RuntimeError(f"AceChange {path} -> {resp.status_code}: {data}")
         return data
+
+    def limits(self):
+        return self._call("GET", "/limits")
+
+    # cross-chain swaps on the main coins (BTC, USDT TRC20/ERC20, XMR, ...)
+    def ff_currencies(self):
+        return self._call("GET", "/ff/currencies")
+
+    def ff_estimate(self, from_, to, amount, type_="float", direction="from"):
+        return self._call("POST", "/ff/estimate", {"from": from_, "to": to, "amount": amount, "type": type_, "direction": direction})
+
+    def ff_create(self, from_, to, amount, to_address, est_usd, tag="", type_="float", direction="from", idempotency_key=""):
+        body = {"from": from_, "to": to, "amount": amount, "toAddress": to_address, "est_usd": est_usd,
+                "type": type_, "direction": direction}
+        if tag:
+            body["tag"] = tag
+        if idempotency_key:
+            body["idempotency_key"] = idempotency_key
+        return self._call("POST", "/ff/create", body)
+
+    def ff_status(self, order_id):
+        return self._call("GET", "/ff/status", params={"order": order_id})
+
+    # swaps on the full coin list (2,600+ coins and tokens, any to any, floating rate)
+    def xc_coins(self, query="", limit=50, offset=0):
+        return self._call("GET", "/xc/coins", params={"query": query, "limit": limit, "offset": offset})
+
+    def xc_quote(self, from_, to, amount):
+        return self._call("POST", "/xc/quote", {"from": from_, "to": to, "amount": str(amount)})
+
+    def xc_create(self, from_, to, amount, to_address, est_usd, refund_address="", tag="", min_receive="", idempotency_key=""):
+        body = {"from": from_, "to": to, "amount": str(amount), "toAddress": to_address, "est_usd": est_usd}
+        for k, v in (("refund_address", refund_address), ("tag", tag), ("min_receive", str(min_receive) if min_receive else ""),
+                     ("idempotency_key", idempotency_key)):
+            if v:
+                body[k] = v
+        return self._call("POST", "/xc/create", body)
+
+    def xc_status(self, order_id):
+        return self._call("GET", "/xc/status", params={"order": order_id})
 
     # swaps (non-custodial; you sign the returned payload)
     def swap_quote(self, sell, buy, amount, taker):
