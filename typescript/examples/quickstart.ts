@@ -1,6 +1,6 @@
 /**
  * Quickstart — AceChange non-custodial agent wallet (TypeScript).
- *   npm install @acechange/agent-wallet viem
+ *   build the SDK first: cd typescript && npm install && npm run build
  *   WALLET_PASS=… ACE_AGENT_KEY=ag_… ACE_AGENT_SECRET=… node quickstart.js
  */
 import { AgentWallet } from '@acechange/agent-wallet';

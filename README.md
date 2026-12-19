@@ -41,7 +41,7 @@ never leaves the machine**, and verify the contract against the live server.
   automatically. See [`docs/API.md`](docs/API.md#mcp-model-context-protocol).
 - **Function calling** — import the ready JSON tool schema:
   [`examples/openai-functions.json`](examples/openai-functions.json).
-- **SDK** — [`python/`](python/) or [`typescript/`](typescript/). The packages are not on PyPI or npm yet: install from this repository (`pip install ./python`; build `typescript/` with `npm install && npm run build`).
+- **SDK** — [`python/`](python/) or [`typescript/`](typescript/). The packages are not on PyPI or npm yet: install from this repository (`pip install ./python`; for TypeScript run `npm install && npm run build` in `typescript/`, then `npm install /path/to/typescript` in your project).
 - **REST** — sign and call directly; full recipe in
   [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md).
 

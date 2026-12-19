@@ -20,7 +20,11 @@ own key; AceChange **never** custodies funds. Built for **Base** + the
 
 ## Install
 ```bash
-npm install @acechange/agent-wallet viem
+# not on npm yet: build from a clone of this repository
+git clone https://github.com/cryptotrust1/ai-agent-crypto-payments
+cd ai-agent-crypto-payments/typescript && npm install && npm run build
+# then, in your own project:
+npm install /path/to/ai-agent-crypto-payments/typescript viem
 ```
 
 ## Quickstart
@@ -63,7 +67,7 @@ console.log('paid', hash);
 ## Roadmap
 - v1: local EOA on Base, pay-anyone + micro-swap via AceChange. *(this scaffold)*
 - v2: ERC-4337 smart account, on-chain session keys, paymaster (gasless), live
-  0x Gasless typed-data signing.
+  gasless typed-data signing.
 - v3: Python port, agent-framework adapters, security audit, npm publish.
 
 MIT licensed.

@@ -71,14 +71,14 @@ export class AgentWallet {
     });
   }
 
-  /** Non-custodial micro-swap on Base (0x gasless): quote → sign → submit. */
+  /** Non-custodial micro-swap on Base (gasless): quote → sign → submit. */
   async swap(sell: string, buy: string, amount: string, estUsd = 0): Promise<any> {
     if (this.policy) {
       const v = localPolicyCheck(this.policy, { token: sell, recipient: this.address, estUsd });
       if (!v.ok) throw new Error(`local policy: ${v.reason}`);
     }
     const { quote } = await this.api.swapQuote({ sell, buy, amount, taker: this.address });
-    // Agent signs the 0x Gasless EIP-712 payload locally, then AceChange relays it.
+    // Agent signs the gasless EIP-712 payload locally, then AceChange relays it.
     const signed = await signGaslessQuote(this.account, quote);
     return this.api.swapSubmit({ signed, est_usd: estUsd });
   }

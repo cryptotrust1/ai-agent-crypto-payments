@@ -3,7 +3,7 @@
 An LLM agent (via LangChain) can then `pay` and `swap` non-custodially: the
 wallet signs locally, AceChange screens + builds, the bot broadcasts.
 
-    pip install acechange-agent-wallet langchain-core
+    pip install ./python langchain-core   # from a clone of this repository (not on PyPI yet)
 """
 import os
 from langchain_core.tools import tool
