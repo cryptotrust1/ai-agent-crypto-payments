@@ -27,11 +27,12 @@ async function sign712(account: LocalAccount, e: Eip712): Promise<`0x${string}`>
   const types = { ...(e.types as Record<string, unknown>) };
   // viem derives EIP712Domain from `domain`; passing it in `types` is rejected.
   delete (types as Record<string, unknown>).EIP712Domain;
-  return account.signTypedData({
-    domain: e.domain as never,
-    types: types as never,
-    primaryType: e.primaryType as never,
-    message: e.message as never,
+  // Shapes come from the 0x quote at runtime, so they are passed through untyped.
+  return (account.signTypedData as (args: Record<string, unknown>) => Promise<`0x${string}`>)({
+    domain: e.domain,
+    types,
+    primaryType: e.primaryType,
+    message: e.message,
   });
 }
 
