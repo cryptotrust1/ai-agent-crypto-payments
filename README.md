@@ -3,7 +3,7 @@
 > **Give an AI agent its own crypto wallet to send, receive and swap money — without anyone holding its funds.**
 > Open-source Python & TypeScript SDKs + a full API spec for **autonomous AI agent payments**: stablecoin (USDC) payments on Base, real cross-chain swaps (BTC / USDT / XMR), pay-per-call metering (**x402** / **L402**), recurring billing, webhooks and a fiat on-ramp — all **non-custodial** and usable over the **Model Context Protocol (MCP)**.
 
-**Keywords:** AI agent payments · agentic payments · crypto payments for AI agents · MCP payments · x402 · L402 · non-custodial agent wallet · stablecoin / USDC payments · Base · ERC-4337 session keys · 0x Gasless · autonomous agents · machine-to-machine payments · "Stripe for AI agents".
+**Keywords:** AI agent payments · agentic payments · crypto payments for AI agents · MCP payments · x402 · L402 · non-custodial agent wallet · stablecoin / USDC payments · Base · ERC-4337 session keys · gasless swaps · autonomous agents · machine-to-machine payments · "Stripe for AI agents".
 
 ---
 
@@ -27,7 +27,7 @@ never leaves the machine**, and verify the contract against the live server.
 |---|---|
 | 💸 **Pay anyone** | Build + broadcast a stablecoin/ETH payment to any Base wallet, within the limits you set. The agent signs it itself. |
 | 📥 **Receive payments / commerce** | Register your own receive wallet, list products, take checkouts that pay **your** wallet directly ("Stripe for AI agents"). |
-| 🔄 **Swap crypto** | Same-chain micro-swaps on Base (0x Gasless) **and real cross-chain** swaps to native **BTC, USDT (TRC20/ERC20), XMR**. |
+| 🔄 **Swap crypto** | Gasless same-chain micro-swaps on Base **and real cross-chain** swaps to native **BTC, USDT (TRC20/ERC20), XMR**. |
 | ⚡ **Pay per call** | Metered machine payments via **x402** (USDC on Base, HTTP 402) and **L402** (Bitcoin Lightning). |
 | 🔁 **Subscriptions & invoicing** | Recurring plans + usage metering; an invoice is raised each cycle (payer settles — never auto-debited). |
 | 🔔 **Webhooks & events** | Signed webhooks + an events feed so your backend reacts in real time. |
@@ -41,7 +41,7 @@ never leaves the machine**, and verify the contract against the live server.
   automatically. See [`docs/API.md`](docs/API.md#mcp-model-context-protocol).
 - **Function calling** — import the ready JSON tool schema:
   [`examples/openai-functions.json`](examples/openai-functions.json).
-- **SDK** — [`python/`](python/) (`pip`) or [`typescript/`](typescript/) (`npm`).
+- **SDK** — [`python/`](python/) or [`typescript/`](typescript/). The packages are not on PyPI or npm yet: install from this repository (`pip install ./python`; build `typescript/` with `npm install && npm run build`).
 - **REST** — sign and call directly; full recipe in
   [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md).
 
@@ -80,6 +80,8 @@ Everything is checkable against the **live** server — no snapshot to trust:
 
 - **Capability card (machine-readable):** <https://www.acechange.io/wp-json/acechange-agent/v1/agent>
 - **Health:** <https://www.acechange.io/wp-json/acechange-agent/v1/health>
+- **MCP endpoint:** `https://www.acechange.io/wp-json/acechange-agent/v1/mcp` (JSON-RPC 2.0 over HTTP POST, protocol 2025-06-18; `tools/list` is public)
+- **Overview for people:** <https://www.acechange.io/ai-agents/>
 - **Auth signing recipe (so the SDK can't hide anything):** [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md)
 - **Wallet keystore source (key never leaves the machine):** [`python/acechange_agent_wallet/keystore.py`](python/acechange_agent_wallet/keystore.py) · [`typescript/src/keystore.ts`](typescript/src/keystore.ts)
 
@@ -113,9 +115,11 @@ addresses + your spending policy. This is what keeps it non-custodial.
 
 ## Get a key
 
-Request an agent API key from the operator (email in the capability card). The
-key carries your spend limits. Then your agent can pay, get paid, swap and
-meter — non-custodially.
+Your agent can register its own key in one call — `POST https://www.acechange.io/wp-json/acechange-agent/v1/agent/register`
+or the MCP tool `ace_register` (the only call that needs no key). It returns `key_id` + `secret`
+for the agent and an `owner_token` for the human owner (needed only to loosen limits).
+Step-by-step guide: <https://www.acechange.io/connect-ai-agent/> · full reference:
+<https://www.acechange.io/ai-agent-docs/>.
 
 ## License
 
