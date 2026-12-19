@@ -14,10 +14,12 @@ import os
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 _N, _R, _P = 1 << 15, 8, 1  # scrypt params (match the TS SDK)
+# 128 * N * r = 32 MiB; OpenSSL refuses that at its default 32 MiB limit, so allow 64 MiB.
+_MAXMEM = 64 * 1024 * 1024
 
 
 def _derive(passphrase: str, salt: bytes) -> bytes:
-    return hashlib.scrypt(passphrase.encode("utf-8"), salt=salt, n=_N, r=_R, p=_P, dklen=32)
+    return hashlib.scrypt(passphrase.encode("utf-8"), salt=salt, n=_N, r=_R, p=_P, maxmem=_MAXMEM, dklen=32)
 
 
 def encrypt_private_key(private_key_hex: str, passphrase: str) -> dict:

@@ -73,4 +73,5 @@ class AgentWallet:
         }
         txn["gas"] = self.w3.eth.estimate_gas({"to": to, "value": value, "data": data, "from": self.address})
         signed = self.account.sign_transaction(txn)
-        return self.w3.eth.send_raw_transaction(signed.rawTransaction).hex()
+        raw = getattr(signed, "raw_transaction", None) or getattr(signed, "rawTransaction")  # eth-account >=0.13 renamed it
+        return self.w3.eth.send_raw_transaction(raw).hex()

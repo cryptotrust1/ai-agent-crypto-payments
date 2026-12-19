@@ -1,5 +1,5 @@
 {
-  "_comment": "OpenAI / Anthropic function-calling (tool) schemas for the AceChange agent wallet. Wire each tool to AgentWallet.pay()/swap() (TS or Python). Non-custodial: the wallet signs locally.",
+  "_comment": "OpenAI / Anthropic function-calling (tool) schemas for the AceChange agent wallet. Wire pay_crypto/swap_crypto to AgentWallet.pay()/swap() and the cross-chain tools to AgentWallet.api.xc_*() (Python) or .api.xc*() (TypeScript). Non-custodial: the wallet signs locally and the agent sends deposits from its own wallet.",
   "tools": [
     {
       "type": "function",
@@ -9,12 +9,35 @@
         "parameters": {
           "type": "object",
           "properties": {
-            "to": { "type": "string", "description": "Recipient Base (0x…) address" },
-            "token": { "type": "string", "enum": ["USDC", "WETH", "ETH", "DAI", "cbBTC"] },
-            "amount": { "type": "string", "description": "Human amount, e.g. \"5\" or \"0.01\"" },
-            "est_usd": { "type": "number", "description": "Approx USD value, for cap enforcement" }
+            "to": {
+              "type": "string",
+              "description": "Recipient Base (0x…) address"
+            },
+            "token": {
+              "type": "string",
+              "enum": [
+                "USDC",
+                "WETH",
+                "ETH",
+                "DAI",
+                "cbBTC"
+              ]
+            },
+            "amount": {
+              "type": "string",
+              "description": "Human amount, e.g. \"5\" or \"0.01\""
+            },
+            "est_usd": {
+              "type": "number",
+              "description": "Approx USD value, for cap enforcement"
+            }
           },
-          "required": ["to", "token", "amount", "est_usd"]
+          "required": [
+            "to",
+            "token",
+            "amount",
+            "est_usd"
+          ]
         }
       }
     },
@@ -26,12 +49,144 @@
         "parameters": {
           "type": "object",
           "properties": {
-            "sell": { "type": "string" },
-            "buy": { "type": "string" },
-            "amount": { "type": "string" },
-            "est_usd": { "type": "number" }
+            "sell": {
+              "type": "string"
+            },
+            "buy": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "string"
+            },
+            "est_usd": {
+              "type": "number"
+            }
           },
-          "required": ["sell", "buy", "amount", "est_usd"]
+          "required": [
+            "sell",
+            "buy",
+            "amount",
+            "est_usd"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "find_swap_coin",
+        "description": "Search the 2,600+ coins and tokens AceChange can swap. Returns exact codes with ticker, network and whether a memo/tag is needed.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Ticker, name or network, e.g. \"XMR\", \"usdt tron\""
+            },
+            "limit": {
+              "type": "integer",
+              "description": "1-200, default 50"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "quote_cross_chain_swap",
+        "description": "Quote a swap between any two listed coins (floating rate). Amounts are decimal strings in whole coin units.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "Code from find_swap_coin"
+            },
+            "to": {
+              "type": "string",
+              "description": "Code from find_swap_coin"
+            },
+            "amount": {
+              "type": "string",
+              "description": "Amount of `from` to send, e.g. \"0.05\""
+            }
+          },
+          "required": [
+            "from",
+            "to",
+            "amount"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_cross_chain_swap",
+        "description": "Create a swap order. Returns a deposit address (+memo if any): the agent sends `amount` of `from` there from its own wallet; AceChange pays `to` out to toAddress. Moves money only after the agent deposits.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "string"
+            },
+            "toAddress": {
+              "type": "string",
+              "description": "Payout address on the `to` coin's network"
+            },
+            "toTag": {
+              "type": "string",
+              "description": "Payout memo/tag when the `to` coin needs one"
+            },
+            "refundAddress": {
+              "type": "string",
+              "description": "Address on the `from` network, required when the quote says so"
+            },
+            "min_receive": {
+              "type": "string",
+              "description": "Refuse the order if the payout estimate is lower"
+            },
+            "est_usd": {
+              "type": "number",
+              "description": "Approx USD value, for cap enforcement"
+            }
+          },
+          "required": [
+            "from",
+            "to",
+            "amount",
+            "toAddress",
+            "est_usd"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "cross_chain_swap_status",
+        "description": "Status of a swap order created by this agent.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "order": {
+              "type": "string",
+              "description": "order_id from create_cross_chain_swap"
+            }
+          },
+          "required": [
+            "order"
+          ]
         }
       }
     }
