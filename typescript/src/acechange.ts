@@ -21,8 +21,18 @@ export class AceChangeAgent {
     return createHmac('sha256', key).update(`${method}\n${route}\n${ts}\n${body}`).digest('hex');
   }
 
-  private async call(method: 'GET' | 'POST', path: string, json?: unknown): Promise<any> {
-    const route = `${NS}${path}`;
+  /** Self-register a new agent key (the only call that needs no key). key_id + secret are shown once. */
+  static async register(baseUrl: string, label = ''): Promise<any> {
+    const res = await fetch(`${baseUrl.replace(/\/$/, '')}${NS}/agent/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`AceChange /agent/register → ${res.status}: ${JSON.stringify(data)}`);
+    return data;
+  }
+
+  private async call(method: 'GET' | 'POST', path: string, json?: unknown, params?: Record<string, string | number>): Promise<any> {
+    const route = `${NS}${path}`; // signed route: no query string
     const ts = Math.floor(Date.now() / 1000);
     const body = json ? JSON.stringify(json) : '';
     const headers: Record<string, string> = {
@@ -31,11 +41,26 @@ export class AceChangeAgent {
       'X-Ace-Agent-Timestamp': String(ts),
       'X-Ace-Agent-Sign': this.sign(method, route, ts, body),
     };
-    const res = await fetch(`${this.cfg.baseUrl}${route}`, { method, headers, body: body || undefined });
+    const query = params ? '?' + new URLSearchParams(Object.entries(params).map(([k, v]): [string, string] => [k, String(v)])).toString() : '';
+    const res = await fetch(`${this.cfg.baseUrl}${route}${query}`, { method, headers, body: body || undefined });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`AceChange ${path} → ${res.status}: ${JSON.stringify(data)}`);
     return data;
   }
+
+  limits() { return this.call('GET', '/limits'); }
+
+  // ---- cross-chain swaps on the main coins (BTC, USDT TRC20/ERC20, XMR, …) ----
+  ffCurrencies() { return this.call('GET', '/ff/currencies'); }
+  ffEstimate(p: { from: string; to: string; amount: number | string; type?: 'float' | 'fixed'; direction?: 'from' | 'to' }) { return this.call('POST', '/ff/estimate', p); }
+  ffCreate(p: { from: string; to: string; amount: number | string; toAddress: string; est_usd: number; tag?: string; type?: 'float' | 'fixed'; direction?: 'from' | 'to'; idempotency_key?: string }) { return this.call('POST', '/ff/create', p); }
+  ffStatus(orderId: string) { return this.call('GET', '/ff/status', undefined, { order: orderId }); }
+
+  // ---- swaps on the full coin list (2,600+ coins and tokens, any to any, floating rate) ----
+  xcCoins(p: { query?: string; limit?: number; offset?: number } = {}) { return this.call('GET', '/xc/coins', undefined, { query: p.query ?? '', limit: p.limit ?? 50, offset: p.offset ?? 0 }); }
+  xcQuote(p: { from: string; to: string; amount: string }) { return this.call('POST', '/xc/quote', p); }
+  xcCreate(p: { from: string; to: string; amount: string; toAddress: string; est_usd: number; refund_address?: string; tag?: string; min_receive?: string; idempotency_key?: string }) { return this.call('POST', '/xc/create', p); }
+  xcStatus(orderId: string) { return this.call('GET', '/xc/status', undefined, { order: orderId }); }
 
   // ---- swaps (non-custodial; you sign the returned payload) ----
   swapQuote(p: { sell: string; buy: string; amount: string; taker: string }) { return this.call('POST', '/swap/quote', p); }

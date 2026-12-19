@@ -1,7 +1,7 @@
 # AI Agent Crypto Payments — non-custodial SDK (MCP, x402, L402)
 
 > **Give an AI agent its own crypto wallet to send, receive and swap money — without anyone holding its funds.**
-> Open-source Python & TypeScript SDKs + a full API spec for **autonomous AI agent payments**: stablecoin (USDC) payments on Base, real cross-chain swaps (BTC / USDT / XMR), pay-per-call metering (**x402** / **L402**), recurring billing, webhooks and a fiat on-ramp — all **non-custodial** and usable over the **Model Context Protocol (MCP)**.
+> Open-source Python & TypeScript SDKs + a full API spec for **autonomous AI agent payments**: stablecoin (USDC) payments on Base, anonymous cross-chain swaps between **2,600+ coins and tokens on 130+ networks** (BTC / USDT / XMR / SOL / XRP …), pay-per-call metering (**x402** / **L402**), recurring billing, webhooks and a fiat on-ramp — all **non-custodial** and usable over the **Model Context Protocol (MCP)**.
 
 **Keywords:** AI agent payments · agentic payments · crypto payments for AI agents · MCP payments · x402 · L402 · non-custodial agent wallet · stablecoin / USDC payments · Base · ERC-4337 session keys · gasless swaps · autonomous agents · machine-to-machine payments · "Stripe for AI agents".
 
@@ -27,7 +27,7 @@ never leaves the machine**, and verify the contract against the live server.
 |---|---|
 | 💸 **Pay anyone** | Build + broadcast a stablecoin/ETH payment to any Base wallet, within the limits you set. The agent signs it itself. |
 | 📥 **Receive payments / commerce** | Register your own receive wallet, list products, take checkouts that pay **your** wallet directly ("Stripe for AI agents"). |
-| 🔄 **Swap crypto** | Gasless same-chain micro-swaps on Base **and real cross-chain** swaps to native **BTC, USDT (TRC20/ERC20), XMR**. |
+| 🔄 **Swap crypto** | Gasless same-chain micro-swaps on Base **and anonymous cross-chain** swaps between **2,600+ coins and tokens on 130+ networks** (native BTC, USDT TRC20/ERC20, XMR, SOL, XRP with memo …). |
 | ⚡ **Pay per call** | Metered machine payments via **x402** (USDC on Base, HTTP 402) and **L402** (Bitcoin Lightning). |
 | 🔁 **Subscriptions & invoicing** | Recurring plans + usage metering; an invoice is raised each cycle (payer settles — never auto-debited). |
 | 🔔 **Webhooks & events** | Signed webhooks + an events feed so your backend reacts in real time. |
@@ -37,8 +37,10 @@ never leaves the machine**, and verify the contract against the live server.
 ## Connect in the way your agent already speaks
 
 - **MCP (Model Context Protocol)** — point your MCP-capable agent at the `/mcp`
-  endpoint; tools like `ace_pay`, `ace_swap_quote`, `ace_create_checkout` appear
-  automatically. See [`docs/API.md`](docs/API.md#mcp-model-context-protocol).
+  endpoint; tools like `ace_pay`, `ace_swap_quote`, `ace_xc_create`, `ace_create_checkout` appear
+  automatically. Clients that can't sign send one fixed header,
+  `Authorization: Bearer <key_id>:<secret>`; the agent gets its key with the
+  `ace_register` tool. Server card: `/mcp/server-card`. See [`docs/API.md`](docs/API.md#mcp-model-context-protocol).
 - **Function calling** — import the ready JSON tool schema:
   [`examples/openai-functions.json`](examples/openai-functions.json).
 - **SDK** — [`python/`](python/) or [`typescript/`](typescript/). The packages are not on PyPI or npm yet: install from this repository (`pip install ./python`; for TypeScript run `npm install && npm run build` in `typescript/`, then `npm install /path/to/typescript` in your project).
@@ -46,6 +48,21 @@ never leaves the machine**, and verify the contract against the live server.
   [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md).
 
 ## Quickstart
+
+**From zero: the agent creates its own wallet and key, then swaps any coin**
+```python
+from acechange_agent_wallet import AgentWallet
+from acechange_agent_wallet.acechange import AceChangeAgent
+
+creds = AceChangeAgent.register("https://www.acechange.io", "my-agent")  # key_id + secret (+ owner_token for the human)
+w = AgentWallet.create("agent.keystore.json", "strong passphrase",        # private key stays on this machine
+                       base_url="https://www.acechange.io",
+                       key_id=creds["key_id"], secret=creds["secret"])
+print(w.api.xc_coins(query="xmr", limit=3))                               # find exact codes
+print(w.api.xc_quote("BTC", "XMR", "0.01"))                               # price + min/max
+order = w.api.xc_create("BTC", "XMR", "0.01", "<your XMR address>", est_usd=900)
+print(order["deposit"])          # send 0.01 BTC there from your own wallet; track with w.api.xc_status(order["order_id"])
+```
 
 **Python**
 ```python
