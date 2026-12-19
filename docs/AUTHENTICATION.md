@@ -121,3 +121,29 @@ If auth fails you get `{ "code": "agent_auth", "message": "…", "data": { "stat
 Full error table in [`API.md`](API.md#errors-machine-readable). Common causes:
 clock skew > 300s, signing the wrong route/body, or hashing the secret wrong
 (remember: HMAC key = **hex(sha256(secret))**, not the raw secret).
+
+## Fixed-header alternative (standard MCP clients)
+
+Some MCP clients (Claude, Cursor, ChatGPT connectors) can only send a fixed
+header and cannot sign each request. They may send
+
+```
+Authorization: Bearer <key_id>:<secret>
+```
+
+instead of the three `X-Ace-Agent-*` headers. The server compares the
+secret in constant time and returns the same generic `agent_auth` (401) on any
+failure. Prefer HMAC whenever you can: with HMAC the secret never leaves the
+agent and a captured request cannot be replayed.
+
+```json
+{
+  "mcpServers": {
+    "acechange": {
+      "url": "https://www.acechange.io/wp-json/acechange-agent/v1/mcp",
+      "headers": { "Authorization": "Bearer ag_…:your_secret" }
+    }
+  }
+}
+```
+
