@@ -3,7 +3,7 @@
  * Auth: HMAC-SHA256 over "METHOD\nROUTE\nTS\nBODY" keyed by sha256(secret),
  * matching FFE_Agent_Keys::authenticate() on the server.
  */
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export interface AceChangeConfig {
   baseUrl: string;   // e.g. https://www.acechange.io
@@ -61,6 +61,37 @@ export class AceChangeAgent {
   xcQuote(p: { from: string; to: string; amount: string }) { return this.call('POST', '/xc/quote', p); }
   xcCreate(p: { from: string; to: string; amount: string; toAddress: string; est_usd: number; refund_address?: string; tag?: string; min_receive?: string; idempotency_key?: string }) { return this.call('POST', '/xc/create', p); }
   xcStatus(orderId: string) { return this.call('GET', '/xc/status', undefined, { order: orderId }); }
+
+  // ---- accept payments (gateway): the buyer pays YOUR wallet directly ----
+  /** wallets: any of base, tron, solana, bitcoin_xpub, lightning_address. Returns webhook_secret once. */
+  registerMerchant(p: { wallets: Record<string, string>; label?: string; webhook_url?: string }) { return this.call('POST', '/commerce/merchant', p); }
+  /** Adding a wallet is free; changing or removing one needs the human owner's owner_token. */
+  setWallets(p: { wallets?: Record<string, string>; settings?: Record<string, unknown>; owner_token?: string }) { return this.call('POST', '/commerce/merchant/wallets', p); }
+  merchant() { return this.call('GET', '/commerce/merchant'); }
+  networks() { return this.call('GET', '/commerce/networks'); }
+  createCheckout(p: { amount?: string; price_currency?: 'USD' | 'EUR' | 'CHF'; chain?: string; asset?: string; product_id?: string; pay_with?: string; expires_in?: number; metadata?: Record<string, unknown> }) { return this.call('POST', '/commerce/checkout', p); }
+  order(orderId: string) { return this.call('GET', '/commerce/order', undefined, { order: orderId }); }
+  /** Accept an underpaid or late payment as paid. */
+  acceptPayment(orderId: string) { return this.call('POST', '/commerce/accept', { order_id: orderId }); }
+  createInvoice(p: { items: { name: string; quantity: number; unit_price: string }[]; currency?: 'USD' | 'EUR' | 'CHF'; due_in_days?: number; due_date?: string; buyer?: { name?: string; email?: string; reference?: string }; chains?: string[]; send_email?: boolean }) { return this.call('POST', '/commerce/invoice', p); }
+  invoice(invoiceId: string) { return this.call('GET', '/commerce/invoice', undefined, { invoice: invoiceId }); }
+  invoices(status?: string) { return this.call('GET', '/commerce/invoices', undefined, status ? { status } : undefined); }
+  voidInvoice(invoiceId: string) { return this.call('POST', '/commerce/invoice/void', { invoice_id: invoiceId }); }
+  createPaymentLink(p: { name: string; amount: string; currency?: 'USD' | 'EUR' | 'CHF'; description?: string; chains?: string[]; redirect_url?: string }) { return this.call('POST', '/commerce/link', p); }
+  paymentLinks() { return this.call('GET', '/commerce/links'); }
+  setPaymentLinkActive(linkId: string, active: boolean) { return this.call('POST', '/commerce/link/status', { link_id: linkId, active }); }
+  webhookDeliveries() { return this.call('GET', '/commerce/webhooks'); }
+  resendWebhook(eventId: string) { return this.call('POST', '/commerce/webhooks/resend', { event_id: eventId }); }
+
+  /** Check X-Ace-Signature: t=<unix>,v2=HMAC_SHA256(secret, t + "." + rawBody). */
+  static verifyWebhook(signatureHeader: string, rawBody: string, webhookSecret: string, maxAge = 300): boolean {
+    const parts: Record<string, string> = {};
+    for (const kv of signatureHeader.split(',')) { const i = kv.indexOf('='); if (i > 0) parts[kv.slice(0, i)] = kv.slice(i + 1); }
+    const t = Number(parts.t);
+    if (!Number.isInteger(t) || Math.abs(Date.now() / 1000 - t) > maxAge || !parts.v2) return false;
+    const mac = createHmac('sha256', webhookSecret).update(`${t}.${rawBody}`).digest('hex');
+    return mac.length === parts.v2.length && timingSafeEqual(Buffer.from(mac), Buffer.from(parts.v2));
+  }
 
   // ---- swaps (non-custodial; you sign the returned payload) ----
   swapQuote(p: { sell: string; buy: string; amount: string; taker: string }) { return this.call('POST', '/swap/quote', p); }

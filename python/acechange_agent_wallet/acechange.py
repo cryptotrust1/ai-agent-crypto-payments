@@ -102,6 +102,104 @@ class AceChangeAgent:
     def xc_status(self, order_id):
         return self._call("GET", "/xc/status", params={"order": order_id})
 
+    # ---- accept payments (gateway): the buyer pays YOUR wallet directly ----
+    def register_merchant(self, wallets: dict, label: str = "", webhook_url: str = ""):
+        """wallets: any of base, tron, solana, bitcoin_xpub, lightning_address. Returns webhook_secret once."""
+        return self._call("POST", "/commerce/merchant", {"wallets": wallets, "label": label, "webhook_url": webhook_url})
+
+    def set_wallets(self, wallets: dict | None = None, settings: dict | None = None, owner_token: str = ""):
+        """Adding a wallet is free; changing or removing one needs the human owner's owner_token."""
+        body = {}
+        if wallets:
+            body["wallets"] = wallets
+        if settings:
+            body["settings"] = settings
+        if owner_token:
+            body["owner_token"] = owner_token
+        return self._call("POST", "/commerce/merchant/wallets", body)
+
+    def merchant(self):
+        return self._call("GET", "/commerce/merchant")
+
+    def networks(self):
+        return self._call("GET", "/commerce/networks")
+
+    def create_checkout(self, amount=None, price_currency="USD", chain="", asset="", product_id="", pay_with="", expires_in=0, metadata=None):
+        body = {"price_currency": price_currency}
+        for k, v in (("amount", str(amount) if amount is not None else ""), ("chain", chain), ("asset", asset),
+                     ("product_id", product_id), ("pay_with", pay_with)):
+            if v:
+                body[k] = v
+        if expires_in:
+            body["expires_in"] = int(expires_in)
+        if metadata:
+            body["metadata"] = metadata
+        return self._call("POST", "/commerce/checkout", body)
+
+    def order(self, order_id):
+        return self._call("GET", "/commerce/order", params={"order": order_id})
+
+    def accept_payment(self, order_id):
+        """Accept an underpaid or late payment as paid."""
+        return self._call("POST", "/commerce/accept", {"order_id": order_id})
+
+    def create_invoice(self, items: list, currency="USD", due_in_days=None, buyer: dict | None = None, chains: list | None = None, send_email=False):
+        """items: [{"name": "...", "quantity": 1, "unit_price": "12.50"}]"""
+        body = {"items": items, "currency": currency}
+        if due_in_days is not None:
+            body["due_in_days"] = int(due_in_days)
+        if buyer:
+            body["buyer"] = buyer
+        if chains:
+            body["chains"] = chains
+        if send_email:
+            body["send_email"] = True
+        return self._call("POST", "/commerce/invoice", body)
+
+    def invoice(self, invoice_id):
+        return self._call("GET", "/commerce/invoice", params={"invoice": invoice_id})
+
+    def invoices(self, status=None):
+        return self._call("GET", "/commerce/invoices", params={"status": status} if status else None)
+
+    def void_invoice(self, invoice_id):
+        return self._call("POST", "/commerce/invoice/void", {"invoice_id": invoice_id})
+
+    def create_payment_link(self, name, amount, currency="USD", description="", chains: list | None = None, redirect_url=""):
+        body = {"name": name, "amount": str(amount), "currency": currency}
+        if description:
+            body["description"] = description
+        if chains:
+            body["chains"] = chains
+        if redirect_url:
+            body["redirect_url"] = redirect_url
+        return self._call("POST", "/commerce/link", body)
+
+    def payment_links(self):
+        return self._call("GET", "/commerce/links")
+
+    def set_payment_link_active(self, link_id, active: bool):
+        return self._call("POST", "/commerce/link/status", {"link_id": link_id, "active": bool(active)})
+
+    def webhook_deliveries(self):
+        return self._call("GET", "/commerce/webhooks")
+
+    def resend_webhook(self, event_id):
+        return self._call("POST", "/commerce/webhooks/resend", {"event_id": event_id})
+
+    @staticmethod
+    def verify_webhook(signature_header: str, raw_body: str, webhook_secret: str, max_age: int = 300) -> bool:
+        """Check X-Ace-Signature: t=<unix>,v2=HMAC_SHA256(secret, t + "." + raw_body)."""
+        try:
+            parts = dict(p.split("=", 1) for p in signature_header.split(","))
+            t = int(parts["t"])
+        except (ValueError, KeyError):
+            return False
+        if abs(time.time() - t) > max_age:
+            return False
+        mac = hmac.new(webhook_secret.encode("utf-8"), f"{t}.{raw_body}".encode("utf-8"), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(mac, parts.get("v2", ""))
+
     # swaps (non-custodial; you sign the returned payload)
     def swap_quote(self, sell, buy, amount, taker):
         return self._call("POST", "/swap/quote", {"sell": sell, "buy": buy, "amount": amount, "taker": taker})
