@@ -26,7 +26,7 @@ never leaves the machine**, and verify the contract against the live server.
 | Capability | What it means |
 |---|---|
 | 💸 **Pay anyone** | Build + broadcast a stablecoin/ETH payment to any Base wallet, within the limits you set. The agent signs it itself. |
-| 📥 **Receive payments / commerce** | Register your own receive wallet, list products, take checkouts that pay **your** wallet directly ("Stripe for AI agents"). |
+| 📥 **Accept payments (gateway)** | Checkout, numbered invoices and payment links priced in USD, EUR or CHF, paid **straight to your wallet** in USDC on Base, USDT on Tron, USDC/USDT on Solana, Bitcoin (fresh address per payment from your xpub) or Lightning. Signed webhooks, x402 v2, ACP-style sessions. No fee taken from payments. See [`docs/PAYMENTS.md`](docs/PAYMENTS.md). |
 | 🔄 **Swap crypto** | Gasless same-chain micro-swaps on Base **and anonymous cross-chain** swaps between **2,600+ coins and tokens on 130+ networks** (native BTC, USDT TRC20/ERC20, XMR, SOL, XRP with memo …). |
 | ⚡ **Pay per call** | Metered machine payments via **x402** (USDC on Base, HTTP 402) and **L402** (Bitcoin Lightning). |
 | 🔁 **Subscriptions & invoicing** | Recurring plans + usage metering; an invoice is raised each cycle (payer settles — never auto-debited). |
@@ -107,6 +107,7 @@ Everything is checkable against the **live** server — no snapshot to trust:
 | Doc | Contents |
 |---|---|
 | [`docs/API.md`](docs/API.md) | Full API reference: endpoints, swap rails, commerce, MCP tools, events, errors. |
+| [`docs/PAYMENTS.md`](docs/PAYMENTS.md) | Payment gateway for agents: networks, checkout, invoices, payment links, states, webhook signature. |
 | [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md) | The HMAC signing recipe with copy-paste examples (curl / Python / TypeScript). |
 | [`docs/WALLET-SPEC.md`](docs/WALLET-SPEC.md) | Non-custodial wallet design: session keys, caps, ERC-4337 roadmap. |
 
