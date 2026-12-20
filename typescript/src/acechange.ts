@@ -43,7 +43,7 @@ export class AceChangeAgent {
     };
     const query = params ? '?' + new URLSearchParams(Object.entries(params).map(([k, v]): [string, string] => [k, String(v)])).toString() : '';
     const res = await fetch(`${this.cfg.baseUrl}${route}${query}`, { method, headers, body: body || undefined });
-    const data = await res.json().catch(() => ({}));
+    const data = (res.headers.get('content-type') || '').includes('text/csv') ? { csv: await res.text() } : await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`AceChange ${path} → ${res.status}: ${JSON.stringify(data)}`);
     return data;
   }
@@ -69,19 +69,46 @@ export class AceChangeAgent {
   setWallets(p: { wallets?: Record<string, string>; settings?: Record<string, unknown>; owner_token?: string }) { return this.call('POST', '/commerce/merchant/wallets', p); }
   merchant() { return this.call('GET', '/commerce/merchant'); }
   networks() { return this.call('GET', '/commerce/networks'); }
-  createCheckout(p: { amount?: string; price_currency?: 'USD' | 'EUR' | 'CHF'; chain?: string; asset?: string; product_id?: string; pay_with?: string; expires_in?: number; metadata?: Record<string, unknown> }) { return this.call('POST', '/commerce/checkout', p); }
+  createCheckout(p: { amount?: string; price_currency?: 'USD' | 'EUR' | 'CHF'; chain?: string; asset?: string; product_id?: string; pay_with?: string; expires_in?: number; metadata?: Record<string, unknown>; test?: boolean; customer_id?: string }) { return this.call('POST', '/commerce/checkout', p); }
   order(orderId: string) { return this.call('GET', '/commerce/order', undefined, { order: orderId }); }
   /** Accept an underpaid or late payment as paid. */
   acceptPayment(orderId: string) { return this.call('POST', '/commerce/accept', { order_id: orderId }); }
-  createInvoice(p: { items: { name: string; quantity: number; unit_price: string }[]; currency?: 'USD' | 'EUR' | 'CHF'; due_in_days?: number; due_date?: string; buyer?: { name?: string; email?: string; reference?: string }; chains?: string[]; send_email?: boolean }) { return this.call('POST', '/commerce/invoice', p); }
+  createInvoice(p: { items: { name: string; quantity: number; unit_price: string }[]; currency?: 'USD' | 'EUR' | 'CHF'; due_in_days?: number; due_date?: string; buyer?: { name?: string; email?: string; reference?: string }; chains?: string[]; send_email?: boolean; customer_id?: string; bill_to_agent?: string; test?: boolean }) { return this.call('POST', '/commerce/invoice', p); }
   invoice(invoiceId: string) { return this.call('GET', '/commerce/invoice', undefined, { invoice: invoiceId }); }
   invoices(status?: string) { return this.call('GET', '/commerce/invoices', undefined, status ? { status } : undefined); }
   voidInvoice(invoiceId: string) { return this.call('POST', '/commerce/invoice/void', { invoice_id: invoiceId }); }
-  createPaymentLink(p: { name: string; amount: string; currency?: 'USD' | 'EUR' | 'CHF'; description?: string; chains?: string[]; redirect_url?: string }) { return this.call('POST', '/commerce/link', p); }
+  createPaymentLink(p: { name: string; amount: string; currency?: 'USD' | 'EUR' | 'CHF'; description?: string; chains?: string[]; redirect_url?: string; test?: boolean }) { return this.call('POST', '/commerce/link', p); }
   paymentLinks() { return this.call('GET', '/commerce/links'); }
   setPaymentLinkActive(linkId: string, active: boolean) { return this.call('POST', '/commerce/link/status', { link_id: linkId, active }); }
   webhookDeliveries() { return this.call('GET', '/commerce/webhooks'); }
   resendWebhook(eventId: string) { return this.call('POST', '/commerce/webhooks/resend', { event_id: eventId }); }
+
+  // ---- money side: customers, subscriptions, refunds, payouts, reports ----
+  // Refunds and payouts return the exact transfer; YOUR wallet signs and sends it,
+  // then confirm* with the tx hash (Lightning: the preimage). AceChange never holds funds.
+  createCustomer(p: { name?: string; email?: string; reference?: string; agent_key?: string; metadata?: Record<string, string | number | boolean> }) { return this.call('POST', '/commerce/customers', p); }
+  customers(p: { email?: string; limit?: number; starting_after?: string } = {}) { return this.call('GET', '/commerce/customers', undefined, p as Record<string, string | number>); }
+  updateCustomer(customerId: string, p: Record<string, unknown>) { return this.call('POST', `/commerce/customers/${customerId}`, p); }
+  createSubscription(p: { amount: string; interval?: 'day' | 'week' | 'month' | 'year'; interval_count?: number; currency?: 'USD' | 'EUR' | 'CHF'; name?: string; customer_id?: string; customer?: Record<string, unknown>; trial_days?: number; days_until_due?: number; chains?: string[]; test?: boolean }) { return this.call('POST', '/commerce/subscriptions', p); }
+  subscriptions(p: { status?: string; customer_id?: string } = {}) { return this.call('GET', '/commerce/subscriptions', undefined, p as Record<string, string>); }
+  /** action: cancel | pause | resume | reactivate (at_period_end), or change amount / name / chains. */
+  updateSubscription(subscriptionId: string, p: Record<string, unknown>) { return this.call('POST', `/commerce/subscriptions/${subscriptionId}`, p); }
+  refund(p: { order_id: string; to_address: string; amount?: string; reason?: string }) { return this.call('POST', '/commerce/refunds', p); }
+  confirmRefund(refundId: string, txHash: string) { return this.call('POST', `/commerce/refunds/${refundId}/confirm`, { tx_hash: txHash }); }
+  cancelRefund(refundId: string) { return this.call('POST', `/commerce/refunds/${refundId}/cancel`, {}); }
+  refunds(p: { order_id?: string; status?: string } = {}) { return this.call('GET', '/commerce/refunds', undefined, p as Record<string, string>); }
+  /** {chain,to,amount} or {amount_fiat,currency}, or {pay:'inv_…'|'lnk_…'|'ord_…',chain} to pay another agent. */
+  sendPayout(p: { chain?: string; to?: string; amount?: string; amount_fiat?: string; currency?: 'USD' | 'EUR' | 'CHF'; asset?: string; pay?: string; description?: string; idempotency_key?: string; test?: boolean }) { return this.call('POST', '/payouts', p); }
+  sendBatch(payouts: Record<string, unknown>[], idempotencyKey?: string) { return this.call('POST', '/payouts/batch', idempotencyKey ? { payouts, idempotency_key: idempotencyKey } : { payouts }); }
+  confirmPayout(payoutId: string, txHash: string) { return this.call('POST', `/payouts/${payoutId}/confirm`, { tx_hash: txHash }); }
+  cancelPayout(payoutId: string) { return this.call('POST', `/payouts/${payoutId}/cancel`, {}); }
+  payouts(p: { status?: string; batch_id?: string } = {}) { return this.call('GET', '/payouts', undefined, p as Record<string, string>); }
+  /** Invoices other agents sent to you. */
+  paymentRequests() { return this.call('GET', '/payment-requests'); }
+  balance(test = false) { return this.call('GET', '/commerce/balance', undefined, test ? { test: '1' } : undefined); }
+  transactions(p: { type?: string; since?: string; before?: string; limit?: number; format?: 'json' | 'csv' } = {}) { return this.call('GET', '/commerce/transactions', undefined, p as Record<string, string | number>); }
+  /** Test payments only. */
+  simulate(orderId: string, outcome: 'paid' | 'overpaid' | 'underpaid' | 'confirming' | 'expired' = 'paid') { return this.call('POST', '/commerce/test/simulate', { order_id: orderId, outcome }); }
 
   /** Check X-Ace-Signature: t=<unix>,v2=HMAC_SHA256(secret, t + "." + rawBody). */
   static verifyWebhook(signatureHeader: string, rawBody: string, webhookSecret: string, maxAge = 300): boolean {
