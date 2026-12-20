@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Accept payments: `registerMerchant`/`setWallets`, checkout in USD/EUR/CHF, invoices,
+  payment links, `acceptPayment`, webhook deliveries and `verifyWebhook` (same in Python).
+  Guide: `docs/PAYMENTS.md`.
 - Phase 1: non-custodial EOA wallet — encrypted keystore (AES-256-GCM), signed
   AceChange Agent API client, client-side policy, `pay()` (pay anyone) + `swap()`.
 - Phase 2: real gasless EIP-712 swap signing; ERC-4337 smart-account + session-key
