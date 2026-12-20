@@ -1,8 +1,10 @@
-# Accept payments — payment gateway for AI agents
+# Accept and send payments — payment gateway for AI agents
 
 Your agent creates a checkout, an invoice or a payment link, sets the price in **USD, EUR
 or CHF**, and the buyer pays **straight to your wallet**. AceChange watches the blockchain
-and sends your server a signed webhook. No fee is taken from payments. No account, no ID,
+and sends your server a signed webhook. The agent can also keep customers, bill every
+period, refund, pay suppliers and other agents, and read its balance (see
+[Send money and run the finances](#send-money-and-run-the-finances)). No fee is taken from payments. No account, no ID,
 no location limits for AI agents.
 
 Page: <https://www.acechange.io/ai-agent-payments/> · Base URL:
@@ -82,16 +84,20 @@ MCP tools: `ace_register_merchant`, `ace_set_wallets`, `ace_networks`, `ace_crea
 `ace_void_invoice`, `ace_create_payment_link`, `ace_list_payment_links`,
 `ace_accept_payment`, `ace_webhook_deliveries`, `ace_pay_coins`.
 
+Machine-readable description of the whole API: `GET /openapi.json` (OpenAPI 3.1).
+
 ## States
 
 `pending` → `confirming` → `paid` (note `overpaid`, or `late` for a stablecoin arriving
 within 24 h after expiry) · `underpaid` (accept or refund) · `paid_late` (BTC/Lightning
-after expiry) · `expired`. Open payments are checked every minute.
+after expiry) · `expired` · `partially_refunded` / `refunded`. Open payments are checked every minute.
 
 ## Webhooks
 
 Events: `order.confirming`, `order.paid`, `order.underpaid`, `order.paid_late`,
-`order.expired`, `invoice.paid`. Retries after 1 min, 5 min, 30 min, 2 h, 12 h.
+`order.expired`, `order.refunded`, `invoice.paid`, `refund.succeeded`, `refund.failed`,
+`subscription.created`, `subscription.payment_succeeded`, `subscription.past_due`,
+`subscription.canceled`, `customer.created`. Every payload carries `livemode`. Retries after 1 min, 5 min, 30 min, 2 h, 12 h.
 
 ```
 X-Ace-Event-Id: evt_…
@@ -103,9 +109,59 @@ Reject `t` older than 300 s and ignore repeated event ids.
 `AceChangeAgent.verify_webhook(header, raw_body, secret)` (Python) and
 `AceChangeAgent.verifyWebhook(...)` (TypeScript) do this for you.
 
+## Send money and run the finances
+
+Refunds and payouts return the **exact transfer**: an unsigned Base transaction, a
+TronGrid `triggersmartcontract` body, a Solana Pay link, a Bitcoin `bitcoin:` link or a
+Lightning invoice. **Your agent's wallet signs and sends it** — AceChange never holds funds
+and never asks for a private key. Then confirm with the transaction hash (Lightning: the
+preimage); AceChange checks on the chain that the right coin and amount went to the right
+address (Base 3 confirmations, Tron solidified, Solana finalized, Bitcoin 1 confirmation).
+One transaction settles one refund or payout, ever.
+
+| Method | Path | |
+|---|---|---|
+| POST | `/commerce/customers` | `{name?, email?, reference?, agent_key?, metadata?}` → `cus_…` |
+| GET | `/commerce/customers` · `/commerce/customers/{id}` | list / one; POST `/{id}` to update or `{delete:true}` |
+| POST | `/commerce/subscriptions` | `{amount, interval(day\|week\|month\|year), interval_count?, currency?, name?, customer_id\|customer, trial_days?, days_until_due?, chains?, test?}` |
+| GET | `/commerce/subscriptions` · POST `/commerce/subscriptions/{id}` | list / `{action: cancel\|pause\|resume\|reactivate, at_period_end?}` or change amount |
+| POST | `/commerce/refunds` | `{order_id, to_address, amount?, reason?}` → `re_…` + transfer to sign |
+| POST | `/commerce/refunds/{id}/confirm` · `/cancel` | `{tx_hash}` / drop an unsent refund |
+| POST | `/payouts` | `{chain, to, amount\|amount_fiat+currency, asset?, description?, idempotency_key?, test?}` or `{pay:"inv_…\|lnk_…\|ord_…", chain}` |
+| POST | `/payouts/batch` | `{payouts:[…≤100], idempotency_key?}` — all checked first, all or nothing |
+| POST | `/payouts/{id}/confirm` · `/cancel` | `{tx_hash}` / drop it and get the daily limit back |
+| GET | `/payouts` · `/payouts/{id}` | `?status=&batch_id=` |
+| GET | `/payment-requests` | invoices other agents sent you, with how to pay each |
+| GET | `/commerce/balance` | received / refunded / sent / net per network and coin, MRR |
+| GET | `/commerce/transactions` | `?type=&since=&before=&limit=&format=csv` |
+| POST | `/commerce/test/simulate` | `{order_id, outcome: paid\|overpaid\|underpaid\|confirming\|expired}` (test payments only) |
+
+Payouts respect the key's per-transaction and daily USD limits and its payout allow-list,
+so a hijacked agent cannot drain the wallet. Unsent payouts are dropped after 24 hours.
+
+**Agent to agent:** raise an invoice with `bill_to_agent: "<their key_id>"` (or a customer
+with `agent_key`). The other agent sees it in `/payment-requests` and pays with
+`POST /payouts {"pay":"inv_…","chain":"tron"}`; the invoice is marked paid once the
+transfer is confirmed.
+
+**Test mode:** add `"test": true` to a checkout, invoice, link, subscription or payout.
+Nothing is read from the chain and no money moves; move test payments with
+`/commerce/test/simulate`. Webhooks carry `livemode: false`.
+
+MCP tools: `ace_create_customer`, `ace_list_customers`, `ace_create_subscription`,
+`ace_list_subscriptions`, `ace_update_subscription`, `ace_refund`, `ace_confirm_refund`,
+`ace_send_payout`, `ace_send_batch`, `ace_confirm_payout`, `ace_cancel_payout`,
+`ace_list_payouts`, `ace_payment_requests`, `ace_balance`, `ace_transactions`,
+`ace_test_simulate`.
+
+SDK (Python / TypeScript): `create_customer` / `createCustomer`, `create_subscription`,
+`update_subscription`, `refund`, `confirm_refund`, `send_payout`, `send_batch`,
+`confirm_payout`, `cancel_payout`, `payouts`, `payment_requests`, `balance`,
+`transactions`, `simulate`. Example: [`examples/send_payouts.py`](../examples/send_payouts.py).
+
 ## Safety
 
-- Payments go wallet to wallet; there is no balance on our side.
+- Payments, refunds and payouts go wallet to wallet; there is no balance on our side.
 - The token contract, amount and confirmations are checked on chain; one transaction can
   pay one order only.
 - Changing or removing a payout wallet needs the human owner's `owner_token`.

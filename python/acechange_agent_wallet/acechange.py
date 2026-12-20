@@ -54,10 +54,13 @@ class AceChangeAgent:
         query = ("?" + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})) if params else ""
         resp = requests.request(method, f"{self.base_url}{route}{query}", headers=headers,
                                 data=body or None, timeout=45)
-        try:
-            data = resp.json()
-        except ValueError:
-            data = {}
+        if "text/csv" in resp.headers.get("Content-Type", ""):
+            data = {"csv": resp.text}
+        else:
+            try:
+                data = resp.json()
+            except ValueError:
+                data = {}
         if not resp.ok:
             raise RuntimeError(f"AceChange {path} -> {resp.status_code}: {data}")
         return data
@@ -124,8 +127,12 @@ class AceChangeAgent:
     def networks(self):
         return self._call("GET", "/commerce/networks")
 
-    def create_checkout(self, amount=None, price_currency="USD", chain="", asset="", product_id="", pay_with="", expires_in=0, metadata=None):
+    def create_checkout(self, amount=None, price_currency="USD", chain="", asset="", product_id="", pay_with="", expires_in=0, metadata=None, test=False, customer_id=""):
         body = {"price_currency": price_currency}
+        if test:
+            body["test"] = True
+        if customer_id:
+            body["customer_id"] = customer_id
         for k, v in (("amount", str(amount) if amount is not None else ""), ("chain", chain), ("asset", asset),
                      ("product_id", product_id), ("pay_with", pay_with)):
             if v:
@@ -143,9 +150,15 @@ class AceChangeAgent:
         """Accept an underpaid or late payment as paid."""
         return self._call("POST", "/commerce/accept", {"order_id": order_id})
 
-    def create_invoice(self, items: list, currency="USD", due_in_days=None, buyer: dict | None = None, chains: list | None = None, send_email=False):
-        """items: [{"name": "...", "quantity": 1, "unit_price": "12.50"}]"""
+    def create_invoice(self, items: list, currency="USD", due_in_days=None, buyer: dict | None = None, chains: list | None = None, send_email=False, customer_id="", bill_to_agent="", test=False):
+        """items: [{"name": "...", "quantity": 1, "unit_price": "12.50"}].
+        bill_to_agent: another agent's key id — it sees the invoice in payment_requests()."""
         body = {"items": items, "currency": currency}
+        for k, v in (("customer_id", customer_id), ("bill_to_agent", bill_to_agent)):
+            if v:
+                body[k] = v
+        if test:
+            body["test"] = True
         if due_in_days is not None:
             body["due_in_days"] = int(due_in_days)
         if buyer:
@@ -165,8 +178,10 @@ class AceChangeAgent:
     def void_invoice(self, invoice_id):
         return self._call("POST", "/commerce/invoice/void", {"invoice_id": invoice_id})
 
-    def create_payment_link(self, name, amount, currency="USD", description="", chains: list | None = None, redirect_url=""):
+    def create_payment_link(self, name, amount, currency="USD", description="", chains: list | None = None, redirect_url="", test=False):
         body = {"name": name, "amount": str(amount), "currency": currency}
+        if test:
+            body["test"] = True
         if description:
             body["description"] = description
         if chains:
@@ -186,6 +201,85 @@ class AceChangeAgent:
 
     def resend_webhook(self, event_id):
         return self._call("POST", "/commerce/webhooks/resend", {"event_id": event_id})
+
+    # ---- money side: customers, subscriptions, refunds, payouts, reports ----
+    # Refunds and payouts return the exact transfer; YOUR wallet signs and sends it,
+    # then confirm_* with the tx hash (Lightning: the preimage). AceChange never holds funds.
+    def create_customer(self, **fields):
+        """name, email, reference, agent_key (the customer is another agent), metadata."""
+        return self._call("POST", "/commerce/customers", fields)
+
+    def customers(self, **params):
+        return self._call("GET", "/commerce/customers", params=params or None)
+
+    def update_customer(self, customer_id, **fields):
+        """Change fields, or delete=True."""
+        return self._call("POST", f"/commerce/customers/{customer_id}", fields)
+
+    def create_subscription(self, amount, interval="month", currency="USD", **fields):
+        """name, customer_id or customer={...}, interval_count, trial_days, days_until_due, chains, test."""
+        body = {"amount": str(amount), "interval": interval, "currency": currency}
+        body.update(fields)
+        return self._call("POST", "/commerce/subscriptions", body)
+
+    def subscriptions(self, **params):
+        return self._call("GET", "/commerce/subscriptions", params=params or None)
+
+    def update_subscription(self, subscription_id, **fields):
+        """action="cancel"|"pause"|"resume"|"reactivate" (at_period_end=True), or amount/name/chains."""
+        return self._call("POST", f"/commerce/subscriptions/{subscription_id}", fields)
+
+    def refund(self, order_id, to_address, amount=None, reason=""):
+        body = {"order_id": order_id, "to_address": to_address}
+        if amount is not None:
+            body["amount"] = str(amount)
+        if reason:
+            body["reason"] = reason
+        return self._call("POST", "/commerce/refunds", body)
+
+    def confirm_refund(self, refund_id, tx_hash):
+        return self._call("POST", f"/commerce/refunds/{refund_id}/confirm", {"tx_hash": tx_hash})
+
+    def cancel_refund(self, refund_id):
+        return self._call("POST", f"/commerce/refunds/{refund_id}/cancel", {})
+
+    def refunds(self, **params):
+        return self._call("GET", "/commerce/refunds", params=params or None)
+
+    def send_payout(self, **fields):
+        """chain, to, amount (or amount_fiat + currency), asset, description, idempotency_key, test;
+        or pay="inv_…"|"lnk_…"|"ord_…" with chain to pay another agent."""
+        return self._call("POST", "/payouts", fields)
+
+    def send_batch(self, payouts: list, idempotency_key=""):
+        body = {"payouts": payouts}
+        if idempotency_key:
+            body["idempotency_key"] = idempotency_key
+        return self._call("POST", "/payouts/batch", body)
+
+    def confirm_payout(self, payout_id, tx_hash):
+        return self._call("POST", f"/payouts/{payout_id}/confirm", {"tx_hash": tx_hash})
+
+    def cancel_payout(self, payout_id):
+        return self._call("POST", f"/payouts/{payout_id}/cancel", {})
+
+    def payouts(self, **params):
+        return self._call("GET", "/payouts", params=params or None)
+
+    def payment_requests(self):
+        """Invoices other agents sent to you."""
+        return self._call("GET", "/payment-requests")
+
+    def balance(self, test=False):
+        return self._call("GET", "/commerce/balance", params={"test": "1"} if test else None)
+
+    def transactions(self, **params):
+        """type, since, before, limit, format="csv"."""
+        return self._call("GET", "/commerce/transactions", params=params or None)
+
+    def simulate(self, order_id, outcome="paid"):
+        """Test payments only: paid | overpaid | underpaid | confirming | expired."""
+        return self._call("POST", "/commerce/test/simulate", {"order_id": order_id, "outcome": outcome})
 
     @staticmethod
     def verify_webhook(signature_header: str, raw_body: str, webhook_secret: str, max_age: int = 300) -> bool:
