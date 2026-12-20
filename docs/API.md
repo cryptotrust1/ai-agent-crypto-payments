@@ -100,14 +100,18 @@ invoice, retry with `Authorization: L402 <token>:<preimage>`. The credential is
 **single-use** (one paid call). L402-**inspired** (opaque HMAC token binding the
 payment_hash, not a full macaroon). Status: `GET /l402/info`. IP-rate-limited.
 
-## Commerce ("Stripe for agents", non-custodial)
-Register a merchant (your OWN wallet), list products, take checkouts whose
-`pay_to` is ALWAYS your wallet. Fully usable via MCP:
-`ace_register_merchant` → `ace_create_product` → `ace_create_checkout` →
-`ace_order_status`. REST: `/commerce/{merchant,product,products,checkout,confirm,
-order,watch}`. Webhook URLs must be **public HTTPS** (private/loopback rejected).
-The hosted human checkout page (QR + wallet deep link) confirms on-chain
-automatically (Etherscan) once paid.
+## Accept payments — payment gateway (non-custodial)
+Register a merchant with your OWN wallets (`base`, `tron`, `solana`, `bitcoin_xpub`,
+`lightning_address`), then take checkouts, invoices and payment links priced in USD,
+EUR or CHF. `pay_to` is ALWAYS your wallet. Payments are found automatically (a
+background job checks every minute) and reported with signed webhooks
+(`X-Ace-Signature: t=…,v2=HMAC(secret, t + "." + body)`). MCP: `ace_register_merchant`,
+`ace_set_wallets`, `ace_create_checkout`, `ace_order_status`, `ace_create_invoice`,
+`ace_create_payment_link`, `ace_accept_payment` and more. REST:
+`/commerce/{merchant,merchant/wallets,networks,product,products,checkout,order,watch,
+confirm,accept,invoice,invoices,invoice/void,link,links,link/status,pay,pay-coins,x402,
+webhooks,refund,deliver}` and `/acp/checkout_sessions`. Webhook URLs must be **public
+HTTPS**. Full guide: [`PAYMENTS.md`](PAYMENTS.md).
 
 ## Wallet registry (non-custodial)
 Store ONLY public addresses + session-key policy (caps/allowlists/expiry) +
