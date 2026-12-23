@@ -1,6 +1,11 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- Build your own payment platform: `createAccount` / `forAccount`, `platformFees`,
+  `collectFees`, `createRestrictedKey`, `createCoupon`, carts with tax, `payments` / `payment`,
+  `Idempotency-Key` (same in Python). Example: `examples/build_your_own_stripe.py`.
+- The same signed call repeated within one second waits for the next second (the server
+  accepts a signature once).
 - Accept payments: `registerMerchant`/`setWallets`, checkout in USD/EUR/CHF, invoices,
   payment links, `acceptPayment`, webhook deliveries and `verifyWebhook` (same in Python).
   Guide: `docs/PAYMENTS.md`.

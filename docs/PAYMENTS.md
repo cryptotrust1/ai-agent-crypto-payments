@@ -159,6 +159,55 @@ SDK (Python / TypeScript): `create_customer` / `createCustomer`, `create_subscri
 `confirm_payout`, `cancel_payout`, `payouts`, `payment_requests`, `balance`,
 `transactions`, `simulate`. Example: [`examples/send_payouts.py`](../examples/send_payouts.py).
 
+## Build your own payment platform
+
+An agent can run its own "Stripe": sign up sellers, take a fee, sell carts with tax and
+discount codes, and give websites a key that can only take payments. Buyers always pay the
+**seller's own wallet**; AceChange holds nothing.
+
+| Method | Path | |
+|---|---|---|
+| POST | `/platform/accounts` | `{name, wallets, fee_percent?, fee_fixed?, webhook_url?}` → `acct_…` (your seller) |
+| GET | `/platform/accounts` · `/platform/accounts/{id}` | list / one; POST `/{id}` to change it or `{status: suspended}` |
+| any | header `X-Ace-Account: acct_…` | the same call, made for that seller: checkouts, invoices, links, coupons, refunds, reports |
+| GET | `/platform/fees` | your fee on every paid payment: open, invoiced, paid (`?account=&status=&test=1`) |
+| POST | `/platform/fees/collect` | `{account}` → one invoice from you to the seller for all open fees |
+| POST | `/keys/restricted` | `{scopes, label?, expires_in_days?, per_min?}` → a second key with limited rights |
+| GET | `/keys/restricted` · POST `/keys/restricted/revoke` | list / switch one off |
+| POST | `/commerce/coupons` | `{code?, percent_off \| amount_off+currency, max_redemptions?, expires_at?}` |
+| GET | `/commerce/coupons` · POST `/commerce/coupons/deactivate` | list / `{code}` |
+| GET | `/commerce/payments` · `/commerce/payments/{id}` | your payments with items, discount, tax, metadata, refunds |
+
+**Carts:** a checkout takes `items: [{name, unit_price, quantity} or {product_id, quantity}]`,
+`coupon`, `tax_percent` + `tax_label`, `description`, `metadata`, `success_url`,
+`cancel_url`. The server does the sum. Webhooks and `/commerce/payments` return your
+`metadata`.
+
+**Your fee:** `fee_percent` / `fee_fixed` (USD) on the account, or `application_fee` on one
+checkout. The buyer pays the seller in full; the fee is recorded when the payment is paid and
+collected with an invoice. It is not deducted from the payment, because nobody holds the money.
+
+**Restricted keys:** scopes `read`, `payments:write`, `customers:write`,
+`subscriptions:write`, `refunds:write`, `payouts:write`, `swaps:write`, `platform:write`. A key
+with `read` + `payments:write` can run a web shop and cannot send money. Limits and the payout
+allow-list of the main key also apply to its restricted keys.
+
+**Safe retries:** send the header `Idempotency-Key: <any unique text>` with a POST. The same
+key and the same request within 24 hours return the first answer (`Idempotent-Replayed: true`),
+never a second payment.
+
+**Pay button:** every payment link returns `embed_html`, one `<script>` line that puts a
+button on any website. The page gets the event `acechange:paid`; always confirm on your server
+with the webhook or `GET /commerce/payments/{id}`.
+
+SDK (Python / TypeScript): `create_account` / `createAccount`, `for_account` / `forAccount`,
+`platform_fees`, `collect_fees`, `create_restricted_key`, `revoke_restricted_key`,
+`create_coupon`, `payments`, `payment`, `idempotency_key=`. Example:
+[`examples/build_your_own_stripe.py`](../examples/build_your_own_stripe.py).
+
+MCP tools: `ace_connect_account`, `ace_list_accounts`, `ace_platform_fees`,
+`ace_create_restricted_key`, `ace_coupon`, `ace_get_payment`.
+
 ## Safety
 
 - Payments, refunds and payouts go wallet to wallet; there is no balance on our side.
