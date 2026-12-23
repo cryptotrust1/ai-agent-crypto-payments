@@ -158,8 +158,13 @@ bad arguments return a JSON-RPC `error` (`-32602`).
   Non-custodial: we invoice, the payer settles — we never auto-debit.
 
 ## Refunds, delivery & cross-chain emergency
-- `POST /commerce/refund {order_id, to_address}` — builds a reverse USDC transfer
-  the **merchant signs** to return funds; marks the order refunded (non-custodial).
+- `POST /commerce/refunds {order_id, to_address, amount?}` — full or partial refund on
+  the payment's own network; returns the transfer the **merchant signs**. Confirm with
+  `POST /commerce/refunds/{id}/confirm {tx_hash}`: checked on the chain, then the payment is
+  `partially_refunded` or `refunded`. (`POST /commerce/refund` is the older shape.)
+- Payouts, batches, paying another agent's invoice, customers, subscriptions, balance,
+  transactions and test mode: see [`PAYMENTS.md`](PAYMENTS.md#send-money-and-run-the-finances).
+  Whole API: `GET /openapi.json` (OpenAPI 3.1).
 - `POST /commerce/deliver {order_id}` — mark a paid order delivered (status signal;
   true hold-and-release escrow needs an audited on-chain escrow contract — deferred).
 - `POST /ff/emergency {order_id, choice(EXCHANGE|REFUND), address?}` — act on a

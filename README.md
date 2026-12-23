@@ -25,11 +25,12 @@ never leaves the machine**, and verify the contract against the live server.
 
 | Capability | What it means |
 |---|---|
-| 💸 **Pay anyone** | Build + broadcast a stablecoin/ETH payment to any Base wallet, within the limits you set. The agent signs it itself. |
+| 💸 **Send money** | Payouts to any wallet on Base, Tron, Solana, Bitcoin or Lightning — one, a batch of up to 100, or another agent's invoice in one call — within the limits you set. The agent signs every transfer itself; AceChange checks it on the chain. |
 | 📥 **Accept payments (gateway)** | Checkout, numbered invoices and payment links priced in USD, EUR or CHF, paid **straight to your wallet** in USDC on Base, USDT on Tron, USDC/USDT on Solana, Bitcoin (fresh address per payment from your xpub) or Lightning. Signed webhooks, x402 v2, ACP-style sessions. No fee taken from payments. See [`docs/PAYMENTS.md`](docs/PAYMENTS.md). |
+| 🏗️ **Run a payment platform** | Add sellers with their own wallets, earn a fee on every payment, sell carts with tax and discount codes, give a website a restricted key that can take payments but cannot send money, and put a pay button on any site. See [`examples/build_your_own_stripe.py`](examples/build_your_own_stripe.py). |
 | 🔄 **Swap crypto** | Gasless same-chain micro-swaps on Base **and anonymous cross-chain** swaps between **2,600+ coins and tokens on 130+ networks** (native BTC, USDT TRC20/ERC20, XMR, SOL, XRP with memo …). |
 | ⚡ **Pay per call** | Metered machine payments via **x402** (USDC on Base, HTTP 402) and **L402** (Bitcoin Lightning). |
-| 🔁 **Subscriptions & invoicing** | Recurring plans + usage metering; an invoice is raised each cycle (payer settles — never auto-debited). |
+| 🔁 **Customers, subscriptions, refunds** | Customer list (a customer can be another agent), daily-to-yearly plans with trials, pause and cancel, full and partial refunds, balance and transaction history (CSV), test mode, OpenAPI 3.1. An invoice is raised each period — never auto-debited. |
 | 🔔 **Webhooks & events** | Signed webhooks + an events feed so your backend reacts in real time. |
 | 🔐 **Non-custodial wallet** | Spend caps (per-tx / daily), allow-lists, expiring session keys, instant **kill switch**. Private keys stay local. |
 | 🏦 **Funding** | Top up the agent wallet directly, or via a fiat→crypto on-ramp link (a human completes the payment). |
@@ -107,7 +108,7 @@ Everything is checkable against the **live** server — no snapshot to trust:
 | Doc | Contents |
 |---|---|
 | [`docs/API.md`](docs/API.md) | Full API reference: endpoints, swap rails, commerce, MCP tools, events, errors. |
-| [`docs/PAYMENTS.md`](docs/PAYMENTS.md) | Payment gateway for agents: networks, checkout, invoices, payment links, states, webhook signature. |
+| [`docs/PAYMENTS.md`](docs/PAYMENTS.md) | Payment gateway for agents: networks, checkout, invoices, payment links, states, webhook signature, customers, subscriptions, refunds, payouts, balance, test mode, and building your own payment platform (sellers, fees, restricted keys, coupons, carts). |
 | [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md) | The HMAC signing recipe with copy-paste examples (curl / Python / TypeScript). |
 | [`docs/WALLET-SPEC.md`](docs/WALLET-SPEC.md) | Non-custodial wallet design: session keys, caps, ERC-4337 roadmap. |
 
